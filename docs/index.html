@@ -678,9 +678,9 @@ function ev(t){
       return (P/300000*(base+inc)+P*yb*G.W*(base/G.b))*(CTX.song.gkf||1)};
     const win=at([1,1,1]),lose=at([2,2,2]);
     // 勝ち条件の数（41-gkcount.js）: COMBO＝1ノーツあたりの上乗せの平均、JUST＝(推定JUST率＋変換で増えるJUST)×(1＋上乗せ)、LUCK＝LUCK pt の期待値
-    const mk={};let jg=0;for(let i=0;i<5;i++){const m=M[t.m[i]],k=m.gekiKind;if(k)mk[k]=(mk[k]||0)+1;jg+=justGain(CTX.song,m.jb,al)}
+    const mk={},sk={};let jg=0;for(let i=0;i<5;i++){const m=M[t.m[i]],k=m.gekiKind,q=S[t.s[i]].gkType;if(k)mk[k]=(mk[k]||0)+1;if(q)sk[q]=(sk[q]||0)+1;jg+=justGain(CTX.song,m.jb,al)}
     const cb=CTX.gkCnt.COMBO?comboOfTeam(t):0,jc=CTX.gkCnt.JUST?justConvOfTeam(t,al):0;
-    return{P,Sk,GB,free,gkMul:win/free,gkW,gkLose:lose,score:win,sd:0,lo:win,hi:win,pt,it,slots,gk2:true,mk,nj,njc,nlk,cb,jg,jc,js:(al+jc)*(1+jg),sec:secScore(G,P,yb,keys,sec),lk:CTX.gkCnt.LUCK?luckOfTeam(t):0}}
+    return{P,Sk,GB,free,gkMul:win/free,gkW,gkLose:lose,score:win,sd:0,lo:win,hi:win,pt,it,slots,gk2:true,mk,sk,nj,njc,nlk,cb,jg,jc,js:(al+jc)*(1+jg),sec:secScore(G,P,yb,keys,sec),lk:CTX.gkCnt.LUCK?luckOfTeam(t):0}}
   const ord=A&&t.detail?orders120(A,P*CTX.kf,CTX.rt.b):null;
   return{P,Sk,GB,free,gkMul,gkW,gkLose:free*gkLoseMul,score:free*gkMul,sd,lo:(free-z*sd)*gkMul,hi:(free+z*sd)*gkMul,max:mx||free,ord,pt,it,slots};
 }
@@ -742,10 +742,10 @@ function evq(t){const F=CTX.fast||(CTX.fast=buildFast());if(CTX.gk&&!F.g2)return
       // 区間スコア（secScore と同じ式）: 区間の値（順位ボーナス抜き）＋撃奏スキル・サポートの上乗せ、ライブスキル分は区間の割合で按分
       const rest=F.g2.rest,sv=b0-rest+i0,all=rest+sv;sec=(P/300000*sv+P*yb*G.W*(all/G.b)*(all>0?sv/all:0))*gkf}
     // JUST数獲得量の上乗せ: 累積型でないものは α に関係しない定数なので buildFast で作っておく（値は justGain と同じ）
-    const mk={};let jg=0;for(let i=0;i<5;i++){const a=t.m[i],m=M[a],k=m.gekiKind;if(k)mk[k]=(mk[k]||0)+1;
+    const mk={},sk={};let jg=0;for(let i=0;i<5;i++){const a=t.m[i],m=M[a],k=m.gekiKind,q=S[t.s[i]].gkType;if(k)mk[k]=(mk[k]||0)+1;if(q)sk[q]=(sk[q]||0)+1;
       if(CTX.needJs&&m.jb){const c=F.jgc[a];if(c!==null)jg+=c;else{const mm=F.jgm[a];let v=mm.get(al);if(v===undefined){v=justGain(CTX.song,m.jb,al);mm.set(al,v)}jg+=v}}}
     const cb=CTX.gkCnt.COMBO?comboOfTeam(t):0,jc=CTX.needJs&&CTX.gkCnt.JUST?justConvOfTeam(t,al):0;
-    return{P,Sk,free,gkLose:lose,score:win,sec,sd:0,lo:win,hi:win,pt,it,gk2:true,mk,nj,njc,nlk,cb,jg,jc,js:(al+jc)*(1+jg),lk:CTX.needLk&&CTX.gkCnt.LUCK?luckOfTeam(t):0}}
+    return{P,Sk,free,gkLose:lose,score:win,sec,sd:0,lo:win,hi:win,pt,it,gk2:true,mk,sk,nj,njc,nlk,cb,jg,jc,js:(al+jc)*(1+jg),lk:CTX.needLk&&CTX.gkCnt.LUCK?luckOfTeam(t):0}}
   let sd=0,mx=0;
   if(CTX.sw&&!CTX.rt){const w=CTX.sw,W=w.reduce((a,b)=>a+b,0),wb=W/5;let ysum=0;for(let i=0;i<5;i++)ysum+=ys[i];const yb=ysum/5;
     let vy=0;for(let i=0;i<5;i++)vy+=(ys[i]-yb)**2;vy/=4;const vw=w.reduce((a,x)=>a+(x-wb)**2,0);
@@ -969,6 +969,14 @@ function canon(t){const idx=[0,1,2,3,4].sort((a,b)=>(b===t.L)-(a===t.L)||t.m[a]-
 // 勝ち条件の指定（表示用）。アリーナは arenaReq[種類]（初期値 最高を必須）、撃奏ライブは gkComboReq / gkLuckReq / gkJustReq
 function gkReqOf(obj,song){const st=state.settings,o={};if(obj==='arena'){const k=song.gk2?.kindName||arenaRule(song.band).gk;o[k]=(st.arenaReq||{})[k]??'max';return o}
   o.COMBO=st.gkComboReq??(st.gkComboMax?'max':'');o.LUCK=st.gkLuckReq||'';o.JUST=st.gkJustReq||'';return o}
+// 撃奏の種類ごとの枚数の指定（2026-12-11）: JUST・COMBO・LUCK の区間が全部ある曲の撃奏ライブで、メンバー（撃奏スキルの種類）と
+// スナップ（撃奏サポートの種類）を種類ごとに何枚入れるか。gkMixM / gkMixS = {JUST,COMBO,LUCK}（数値＝その枚数ちょうど、無し＝指定なし）
+const GK_K=['JUST','COMBO','LUCK'];
+const gkMixSong=(obj,song)=>isGk(obj)&&obj!=='arena'&&GK_K.every(k=>(song?.gkTypes||[]).includes(k));
+function gkMixOf(obj,song){if(!gkMixSong(obj,song))return null;const st=state.settings,m=st.gkMixM||{},s=st.gkMixS||{},n=x=>typeof x==='number';
+  return GK_K.some(k=>n(m[k])||n(s[k]))?{m:{...m},s:{...s}}:null}
+// 指定からのずれ（枚数の差の合計）。0 なら指定どおり
+const gkMixDev=X=>X?e=>{let d=0;for(const k of GK_K){if(typeof X.m[k]==='number')d+=Math.abs(((e.mk||{})[k]||0)-X.m[k]);if(typeof X.s[k]==='number')d+=Math.abs(((e.sk||{})[k]||0)-X.s[k])}return d}:()=>0;
 // 楽曲比較・育成優先度で同じチャレンジ編成を何度も探さないための一時キャッシュ（ツール実行中だけ使う）
 let CHAL_CACHE=null;
 function solve(song,obj,opt={}){
@@ -1004,6 +1012,8 @@ function solve(song,obj,opt={}){
     // 初期値は区間スコアで選ぶ（arenaTie='score' で推定スコア）。アリーナ育成と同じ選び方（2026-11-02）
     if(arena&&st.arenaTie!=='score'){CTX.needSec=true;f=e=>e.sec+e.score*1e-7}
     const f0=f;// 撃奏の条件を付ける前の評価（JUST の比較表で使う）
+    // 種類ごとの枚数の指定は、ほかのどの条件より優先する（ずれ1枚につき 1e17 を引く。勝ち条件の必須は 2e15）
+    const MIX=gkMixOf(obj,song),mdev=gkMixDev(MIX),P17=e=>MIX?1e17*mdev(e):0;
     const comboMax=()=>comboMaxOf();
     // 区間の種類が混ざった曲（全部入り）でも、JUST区間があれば判定幅スナップを最低1枚入れる（無いと実戦でJUSTが取りにくい）
     // 判定幅スナップの枚数を指定したとき（撃奏ライブ gkJudgeN・アリーナ arenaJudgeN）は、JUST区間のある曲でその枚数ちょうどの編成を探す（手持ちの判定幅スナップ（撃奏サポートLv5）が足りなければ持っている枚数）
@@ -1015,6 +1025,7 @@ function solve(song,obj,opt={}){
       if(!arena&&st.gkReq!==false){if(ty.size===1){k=[...ty][0];need=({JUST:st.gkNeedJ??4,COMBO:st.gkNeedC??4,LUCK:st.gkNeedL??2})[k]||0;nj=k==='JUST'?(st.gkNeedJudge??2):0}
         else if(ty.has('JUST'))nj=st.gkNeedJudgeMix??1}
       if(fixJ||need||nj){const g0=f;f=e=>{const sj=fixJ?Math.abs((e.njc||0)-JN):Math.max(0,nj-(e.nj||0)),sh=Math.max(0,need-((k&&(e.mk||{})[k])||0))+sj;return g0(e)*(sh?0.5-0.05*sh:1)}}
+      if(MIX){const g1=f;f=e=>g1(e)-P17(e)}
       // 比較表用の評価: スキル持ちの人数の条件だけ残す（判定幅スナップ・勝ち条件の指定は外す）
       const fBase=f;fCmp=e=>{const sh=Math.max(0,need-((k&&(e.mk||{})[k])||0));return fBase(e)*(sh?0.5-0.05*sh:1)};
       // 勝ち条件の必須（''=指定なし, 'max'=最高, 'second'=2番目以上）。条件を満たす編成を評価値 2e15 で優先し、その中で上の評価が最大。
@@ -1023,22 +1034,22 @@ function solve(song,obj,opt={}){
       //   2番目: 最高より小さい中で最も大きい値（LUCK・JUST は連続値なので最高から1%以上下がる中で）
       const AR=st.arenaReq||{},req=kind=>arena?(kind===AK?(AR[kind]??'max'):''):kind==='COMBO'?(st.gkComboReq??(st.gkComboMax?'max':'')):kind==='LUCK'?(st.gkLuckReq||''):(st.gkJustReq||'');
       const cr=ty.has('COMBO')?req('COMBO'):'',lr=ty.has('LUCK')?req('LUCK'):'',jr=ty.has('JUST')?req('JUST'):'';
-      const need2=(met,mx,mode,tol)=>{if(mode!=='second')return mx;const v2=met(evq(optimizeF(e=>met(e)<mx*(1-tol)-1e-12?met(e):-1e18)));return v2>0&&v2<mx?v2:mx};
+      const need2=(met,mx,mode,tol)=>{if(mode!=='second')return mx;const v2=met(evq(optimizeF(e=>(met(e)<mx*(1-tol)-1e-12?met(e):-1e18)-P17(e))));return v2>0&&v2<mx?v2:mx};
       // LUCK pt は抽選で大きくぶれる（1区間の標準偏差が期待値の6〜12%、2026-11-02 に試算）ので、「最高」は最高の97%以上（GK_TOL、標準偏差の1/4〜1/2）とする。JUST も同じ（タイミングでぶれる）。
       // 期待値がわずかに増えるだけのスナップ（同じ最初の抽選にしか効かない抽選サポートの重ね付けなど）より区間スコアを取る
       const wrap=(met,thr,mx,tol=1e-9)=>{const th=thr*(1-tol)-1e-12,sc=1e14/Math.max(mx,1e-9),g=f;f=e=>{const v=met(e)||0;return(v>=th?2e15:v*sc)+g(e)}};
-      if(cr){cbMax=comboMax();cbThr=need2(e=>e.cb||0,cbMax,cr,1e-6);wrap(e=>e.cb,cbThr,cbMax)}
+      if(cr){cbMax=MIX?(evq(optimizeF(e=>(e.cb||0)-P17(e))).cb||0):comboMax();cbThr=need2(e=>e.cb||0,cbMax,cr,1e-6);wrap(e=>e.cb,cbThr,cbMax)}
       // 勝ち条件の最大は opt.lkMax / opt.jsMax で渡せる（アリーナ育成: 勝ち条件に関係しない強化では前の値を使い回す）。
       // 渡しても渡さなくても同じ結果になるよう、最大を求めたあとの本探索は同じ種からやり直す（2026-11-01）
-      if(lr){CTX.needLk=true;lkMax=opt.lkMax??evq(optimizeF(e=>e.lk)).lk;lkThr=need2(e=>e.lk,lkMax,lr,LUCK_TOL);wrap(e=>e.lk,lkThr,lkMax,lr==='max'?LUCK_TOL:1e-9)}
-      if(jr){CTX.needJs=true;jsMax=opt.jsMax??(evq(optimizeF(fixJ?e=>(e.js||0)-1e9*Math.abs((e.njc||0)-JN):e=>e.js||0)).js||0);jsThr=need2(e=>e.js||0,jsMax,jr,GK_TOL.JUST);wrap(e=>e.js,jsThr,jsMax,jr==='max'?GK_TOL.JUST:1e-9)}
+      if(lr){CTX.needLk=true;lkMax=opt.lkMax??evq(optimizeF(e=>e.lk-P17(e))).lk;lkThr=need2(e=>e.lk,lkMax,lr,LUCK_TOL);wrap(e=>e.lk,lkThr,lkMax,lr==='max'?LUCK_TOL:1e-9)}
+      if(jr){CTX.needJs=true;jsMax=opt.jsMax??(evq(optimizeF(fixJ?e=>(e.js||0)-1e9*Math.abs((e.njc||0)-JN)-P17(e):e=>(e.js||0)-P17(e))).js||0);jsThr=need2(e=>e.js||0,jsMax,jr,GK_TOL.JUST);wrap(e=>e.js,jsThr,jsMax,jr==='max'?GK_TOL.JUST:1e-9)}
       if(cr||lr||jr)seedRnd(SEED0)}
     const t=optimizeF(f);
     // 勝ち条件は指定なしでも表示する。手持ちの最高は探索のあとに求める（探索の乱数の順を変えない）
     // LUCK pt の最高は抽選の計算が重いので、最適化タブで1曲計算するとき（opt.gkCmp）だけ求める
-    if(isGk(obj)&&lkMax==null&&opt.gkCmp&&(song.gkTypes||[]).includes('LUCK')){CTX.needLk=true;lkMax=evq(optimizeF(e=>e.lk)).lk}
-    if(isGk(obj)&&cbMax==null&&(song.gkTypes||[]).includes('COMBO'))cbMax=comboMax();
-    if(isGk(obj)&&(song.gkTypes||[]).includes('JUST')){jrMax=gkJustRate(evq(optimizeF(e=>e.nj||0)).nj)}
+    if(isGk(obj)&&lkMax==null&&opt.gkCmp&&(song.gkTypes||[]).includes('LUCK')){CTX.needLk=true;lkMax=evq(optimizeF(e=>e.lk-P17(e))).lk}
+    if(isGk(obj)&&cbMax==null&&(song.gkTypes||[]).includes('COMBO'))cbMax=MIX?(evq(optimizeF(e=>(e.cb||0)-P17(e))).cb||0):comboMax();
+    if(isGk(obj)&&(song.gkTypes||[]).includes('JUST')){jrMax=gkJustRate(evq(optimizeF(e=>(e.nj||0)-P17(e))).nj)}
     const best=pack(t);
     // 撃奏の構成とスコアの比較（最適化タブの実行時だけ）: 区間の種類ごとに、スナップの枚数×スキル持ちの人数の表（2026-11-15 に LUCK・COMBO も表に。以前は指標の下限ごとの一覧）
     let cmp=null,front=[];
@@ -1053,7 +1064,7 @@ function solve(song,obj,opt={}){
           const nMax=rowOf?Math.min(5,S.filter(rowOf).length):0,kMax=Math.min(5,M.filter(m=>m.gekiKind===kind).length),cells={};
           const key=t0=>JSON.stringify(t0),seen=new Map([[key(t),best0]]);CTX.needJs=kind==='JUST';
           for(let n=0;n<=nMax;n++)for(let k=0;k<=kMax;k++){
-            const dev=e=>Math.abs(rowE(e)-n)+Math.abs(((e.mk||{})[kind]||0)-k),g=e=>f0(e)-1e15*dev(e);let u=withFast(()=>optimizeF(g));if(!u)continue;
+            const dev=e=>Math.abs(rowE(e)-n)+Math.abs(((e.mk||{})[kind]||0)-k)+mdev(e),g=e=>f0(e)-1e15*dev(e);let u=withFast(()=>optimizeF(g));if(!u)continue;
             // 探索は軽い設定にして（36通りあるため）、隣のマスで見つけた編成からも探し直す
             let uv=g(evq(u));for(const x of [(n-1)+'|'+k,n+'|'+(k-1)])if(cells[x]!=null){const r=localSearch(JSON.parse(JSON.stringify(front[cells[x]].t)),g);if(r.val>uv+1e-9){u=canon(r.t);uv=g(evq(u))}}
             let p=seen.get(key(u));if(!p){p=pack(u);seen.set(key(u),p)}
@@ -1066,7 +1077,7 @@ function solve(song,obj,opt={}){
           if(Object.keys(cells).length)cmp.push({kind,grid:true,ns,ks,cells});continue}
       }}
     const RQ=isGk(obj)?gkReqOf(obj,song):{};CTX.needLk=false;CTX.needJs=false;CTX.needSec=false;
-    return{best,frontier:front,cmp,chal,songId:song.id,arena:song.arena||null,cbMax,cbThr,lkMax,lkThr,jrMax,jsMax,jsThr,cbReq:RQ.COMBO||'',lkReq:RQ.LUCK||'',jsReq:RQ.JUST||'',tie:obj==='arena'?(state.settings.arenaTie==='score'?'score':'sec'):''};
+    return{best,frontier:front,cmp,chal,songId:song.id,arena:song.arena||null,mix:MIX,cbMax,cbThr,lkMax,lkThr,jrMax,jsMax,jsThr,cbReq:RQ.COMBO||'',lkReq:RQ.LUCK||'',jsReq:RQ.JUST||'',tie:obj==='arena'?(state.settings.arenaTie==='score'?'score':'sec'):''};
   }
   const bonusKey=(obj==='pt'||obj==='chpt'||obj==='ptTotal')?'pt':'it';
   const frontier=[];let topT=null;
@@ -1159,6 +1170,10 @@ function gkInputs(song,o,part){const st=state.settings,REQ=[['','指定なし'],
       <label class="f" title="JUST区間のあいだずっと判定幅を広げるスナップ（撃奏サポートLv5の、まぶたをおろして・マジカルフィジカル・エール！など）を何枚入れるか（手持ちが足りなければ持っている枚数）。自動は、JUST区間だけの曲で2枚以上・区間が混ざった曲で1枚以上（「勝てる編成の条件」がオンのとき）。JUST区間が無い曲では使いません">判定幅スナップ<select id="gkJudgeN">${opts([['','自動'],...[0,1,2,3,4,5].map(n=>[String(n),n+'枚'])],state.settings.gkJudgeN==null?'':String(state.settings.gkJudgeN))}</select></label>`:`
       <label class="f" title="JUST区間のあいだずっと判定幅を広げるスナップ（撃奏サポートLv5の、まぶたをおろして・マジカルフィジカル・エール！など）を何枚入れるか（手持ちが足りなければ持っている枚数）。指定すると、勝ち条件の「最高」もその枚数の編成の中での最高になります。指定なしは、JUST数が最高になる枚数を自動で選びます">判定幅スナップ<select id="arenaJudgeN">${opts([['','指定なし'],...[0,1,2,3,4,5].map(n=>[String(n),n+'枚'])],state.settings.arenaJudgeN==null?'':String(state.settings.arenaJudgeN))}</select></label>`}`;
   if(kinds.has('COMBO')&&o!=='arena')h+=`<label class="f" title="COMBO 撃奏は区間内の最大コンボ数で順位が決まります。${esc(GK_MET_HELP.COMBO)} 手持ちで出せる最高（または2番目以上）の編成の中からスコア最大を選びます。COMBO 区間の無い曲では使いません">COMBO数<select id="gkComboReq">${opts(REQ,st.gkComboReq??(st.gkComboMax?'max':''))}</select></label>`;
+  // 区間が JUST・COMBO・LUCK 全部ある曲: メンバー・スナップの撃奏の種類ごとの枚数（2026-12-11）
+  if(gkMixSong(o,song)){const sel=(w,k)=>{const v=(w==='m'?st.gkMixM:st.gkMixS)?.[k];return`<select id="gkMix-${w}-${k}" aria-label="${w==='m'?'メンバー':'スナップ'} ${k}">${opts([['','指定なし'],...[0,1,2,3,4,5].map(n=>[String(n),n+'枚'])],typeof v==='number'?String(v):'')}</select>`};
+    h+=GK_K.map(k=>`<label class="f" title="撃奏スキルが ${k} のメンバーを何枚入れるか（ちょうどその枚数の編成の中で探します）。指定なしは自動">メンバー ${k}${sel('m',k)}</label>`).join('')
+      +GK_K.map(k=>`<label class="f" title="撃奏サポートスキルが ${k} のスナップを何枚入れるか（ちょうどその枚数の編成の中で探します）。指定なしは自動">スナップ ${k}${sel('s',k)}</label>`).join('')}
   if(kinds.has('LUCK')&&o!=='arena')h+=`<label class="f" title="LUCK 撃奏は区間内の LUCK pt で順位が決まります。${esc(GK_MET_HELP.LUCK)} 最高（または最高から1%以上下がる中で一番高い値以上）の編成の中からスコア最大を選びます。LUCK 区間の無い曲では使いません">LUCK pt<select id="gkLuckReq">${opts(REQ,st.gkLuckReq||'')}</select></label>`;
   return h}
 // アリーナの今日のルール（入力欄の下に目立たせる）と次のルール
@@ -1167,7 +1182,7 @@ function arenaTodayHtml(band){const R=arenaRule(band),L=typeof MY_DATA!=='undefi
   return`<div class="arena-today"><span class="muted">今日の ${esc(band)}</span> <b>撃奏 ${esc(R.gk)}</b>・タイプ ${esc(ty(R.type))}${R.until?`<span class="muted">（${tm(R.until+1)}まで${R.manual?'・手動で変更中':''}）</span>`:''}${nx?` <span class="muted">→ 次は ${esc(nx[3])}・${esc(ty(nx[2]))}</span>`:''}</div>`}
 // 結果を出したときの条件。違えば「条件が変わりました」を出す（ブースト・消費倍率は結果の表示だけ変わるので含めない）
 function optKey(){const u=state.ui,st=state.settings,o=u.obj,song=curSong();
-  return JSON.stringify([o,u.song,(o==='ptTotal'||o==='itemTotal'||o==='chscore')?u.chSong:'',o==='arena'&&song?.band?arenaRule(song.band):'',st.margin,isGk(o)?[st.gkJust,st.gkJudgeN,st.arenaJudgeN,st.gkComboReq,st.gkLuckReq,st.gkJustReq,st.arenaReq,st.arenaTie]:''])}
+  return JSON.stringify([o,u.song,(o==='ptTotal'||o==='itemTotal'||o==='chscore')?u.chSong:'',o==='arena'&&song?.band?arenaRule(song.band):'',st.margin,isGk(o)?[st.gkJust,st.gkJudgeN,st.arenaJudgeN,st.gkComboReq,st.gkLuckReq,st.gkJustReq,st.arenaReq,st.arenaTie,...(gkMixSong(o,song)?[st.gkMixM,st.gkMixS]:[])]:''])}
 function paintStale(){const r=document.getElementById('result'),n=document.getElementById('staleNote');if(!r||!n)return;const s=!!(lastResult&&lastResult.key&&lastResult.key!==(state.ui.tab==='ideal'?idealKey():optKey()));r.classList.toggle('stale',s);n.hidden=!s}
 function viewOpt(){
   const song=curSong(),o=state.ui.obj;
@@ -1351,7 +1366,7 @@ function renderResult(){
     ${R.jrMax!=null?`<p class="note">推定JUST率：<b>${Math.round(gkJustRate(e.nj))}%</b>（判定幅スナップ ${e.njc||0}枚・JUSTスキル ${(e.mk||{}).JUST||0}人、手持ちの最高 ${Math.round(R.jrMax)}%）</p>`:''}
     ${R.lkMax!=null?`<p class="note">LUCK pt（1区間の期待値）：<b>${(e.lk||0).toFixed(1)}</b>（手持ちの最高 ${(+R.lkMax).toFixed(1)}${R.lkReq==='second'?`、2番目 ${(+R.lkThr).toFixed(1)}`:''}）${R.lkReq&&(e.lk||0)<R.lkThr*(R.lkReq==='max'?1-LUCK_TOL:1-1e-9)?' <span class="warn">指定に届いていません</span>':''}</p>`:''}
     ${R.tie?`<p class="note">同じ勝ち条件の中では${R.tie==='sec'?'<b>区間スコア</b>が最大（同じ数の相手に区間の順位で勝ちやすい）':'<b>推定スコア</b>が最大'}の編成です（区間スコア ${fmt(e.sec||0)}）。</p>`:''}
-    ${R.arena?`<p class="note"><b>アリーナのルール（${esc(song.band||'')}）：タイプ ${R.arena.type==='all'?'ALL':esc(R.arena.type||song.type)}${R.arena.type?'':'（楽曲のまま）'}／撃奏区間 ${R.arena.gk} ×3</b></p>`:isGk(R.obj)?`<p class="note"><b>撃奏区間：${(song.gkTypes||[]).join(' / ')}</b></p>`:''}
+    ${R.arena?`<p class="note"><b>アリーナのルール（${esc(song.band||'')}）：タイプ ${R.arena.type==='all'?'ALL':esc(R.arena.type||song.type)}${R.arena.type?'':'（楽曲のまま）'}／撃奏区間 ${R.arena.gk} ×3</b></p>`:isGk(R.obj)?`<p class="note"><b>撃奏区間：${(song.gkTypes||[]).join(' / ')}</b></p>`:''}${R.mix?(()=>{const X=R.mix,c=(w,k)=>((w==='m'?e.mk:e.sk)||{})[k]||0,row=w=>GK_K.map(k=>`${k} ${c(w,k)}${typeof X[w][k]==='number'?`<span class="muted">（指定 ${X[w][k]}）</span>`:''}`).join('・'),ng=gkMixDev(X)(e);return`<p class="note">撃奏の種類ごとの枚数：メンバー ${row('m')}／スナップ ${row('s')}${ng?' <span class="warn">指定どおりの編成が組めませんでした（手持ちの枚数・固定・キャラ重複不可を確認してください）</span>':''}</p>`})():''}
     ${slots}
   </div>${!isGk(R.obj)&&R.obj!=='ptTotal'&&R.obj!=='itemTotal'?retryHtml(e,song)+slotWeightHtml(e,song):''}${chalHtml}${fr}</div>`;
 }
@@ -2404,6 +2419,7 @@ document.addEventListener('change',e=>{
   if(el.id==='margin'){state.settings.margin=+el.value||0;save();return}
   if(el.id==='retryTop'){state.settings.retryTop=Math.min(50,Math.max(1,Math.round(+el.value)||10));save();inTab(()=>{const r=document.getElementById('result');if(r&&lastResult)r.innerHTML=renderResult()});return}
   if(el.id==='gkJust'){state.settings.gkJust=Math.max(0,Math.min(100,+el.value||0));save();return}
+  if(el.id.startsWith('gkMix-')){const [,w,k]=el.id.split('-'),K=w==='m'?'gkMixM':'gkMixS',o={...(state.settings[K]||{})};if(el.value==='')delete o[k];else o[k]=+el.value;state.settings[K]=o;save();return}
   if(el.id==='gkJudgeN'){state.settings.gkJudgeN=el.value===''?null:+el.value;save();return}
   if(el.id==='arenaJudgeN'){state.settings.arenaJudgeN=el.value===''?null:+el.value;save();return}
   if(el.id==='arenaReq'){(state.settings.arenaReq??={})[el.dataset.k]=el.value;save();return}
