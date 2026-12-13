@@ -1063,6 +1063,8 @@ function solve(song,obj,opt={}){
         {const rowOf={JUST:s=>s.gkJudgeAll,LUCK:s=>!!(s.sx&&(s.sx.lk||s.sx.ng)),COMBO:null}[kind],rowE={JUST:e=>e.njc||0,LUCK:e=>e.nlk||0,COMBO:()=>0}[kind];
           const nMax=rowOf?Math.min(5,S.filter(rowOf).length):0,kMax=Math.min(5,M.filter(m=>m.gekiKind===kind).length),cells={};
           const key=t0=>JSON.stringify(t0),seen=new Map([[key(t),best0]]);CTX.needJs=kind==='JUST';
+          // 表の探索の評価（f0・構成のずれ）は LUCK pt を使わないので、高速版では抽選の計算をしない（表示の LUCK pt は pack の ev が計算する。結果は同じ）
+          const keepLk=CTX.needLk;CTX.needLk=false;
           for(let n=0;n<=nMax;n++)for(let k=0;k<=kMax;k++){
             const dev=e=>Math.abs(rowE(e)-n)+Math.abs(((e.mk||{})[kind]||0)-k)+mdev(e),g=e=>f0(e)-1e15*dev(e);let u=withFast(()=>optimizeF(g));if(!u)continue;
             // 探索は軽い設定にして（36通りあるため）、隣のマスで見つけた編成からも探し直す
@@ -1072,7 +1074,7 @@ function solve(song,obj,opt={}){
             // 最適の編成と同じ構成なら最適の編成を出す（同じ構成の中では最適の編成のほうがスコアが高いはず）
             if(!dev(best0.e)&&f0(best0.e)>=f0(p.e)-1e-6)p=best0;
             let i=front.indexOf(p);if(i<0){front.push(p);i=front.length-1}cells[n+'|'+k]=i}
-          CTX.needJs=false;
+          CTX.needJs=false;CTX.needLk=keepLk;
           const ns=[...Array(nMax+1).keys()].filter(n=>Object.keys(cells).some(x=>x.startsWith(n+'|'))),ks=[...Array(kMax+1).keys()].filter(k=>Object.keys(cells).some(x=>x.endsWith('|'+k)));
           if(Object.keys(cells).length)cmp.push({kind,grid:true,ns,ks,cells});continue}
       }}
@@ -1669,12 +1671,18 @@ async function parGrow(id,T,mode){if(!(await poolReady()))return false;if(id!==t
   const J=growOut.jobs;
   await poolRun(poolInit(),J.map(([key,i])=>({type:'grow',key,t:i})),(i,r)=>{const[key,ti]=J[i],row=growOut.rows.get(key),b=growOut.base[ti];if(r.v!=null&&b>0)row.g[ti]=r.v/b-1;growOut.done++;paint()},id);
   if(id===toolRun){growOut.phase='done';CHAL_CACHE=null;paintGrow()}return true}
-// 理想編成: 理想の手持ちは Worker、今の手持ち（無ければ）はこちらで同時に計算する
+// Worker の計算そのものが落ちた（solve の返す {error} ではない）
+const poolFail=r=>!r||r.error==='計算スレッドでエラー';
+// 最適化タブ: 1曲の最適化を Worker で（2026-12-14）。Worker が落ちたら false（呼び出し側が1本で計算し直す）
+async function parOpt(id){if(!(await poolReady()))return false;if(id!==toolRun)return true;
+  let res=null;const key=optKey(),obj=state.ui.obj;await poolRun(poolInit(),[{type:'opt'}],(i,r)=>{res=r},id);if(id!==toolRun)return true;
+  if(poolFail(res))return false;lastResult={...res,obj,key};shownIdx=null;return true}
+// 理想編成: 理想の手持ちと今の手持ち（無ければ）を、どちらも Worker で同時に計算する（2026-12-14 に今の手持ちも Worker へ。画面が固まらない）
 async function parIdeal(id,song){if(!(await poolReady()))return false;if(id!==toolRun)return true;
-  let ideal=null;const p=poolRun(poolInit(),[{type:'opt',ideal:true}],(i,r)=>{ideal=r},id);
-  await new Promise(r=>setTimeout(r,0));
-  if(!lastResult||lastResult.key!==optKey()){seedRnd(12345);const r=solve(song,state.ui.obj,{gkCmp:true});lastResult={...r,obj:state.ui.obj,key:optKey(),ctx:[M,S,CTX]};shownIdx=null}
-  await p;if(id!==toolRun)return true;
+  let ideal=null,cur=null;const needCur=!lastResult||lastResult.key!==optKey(),key=optKey(),obj=state.ui.obj;
+  await poolRun(poolInit(),needCur?[{type:'opt',ideal:true},{type:'opt'}]:[{type:'opt',ideal:true}],(i,r)=>{if(i===0)ideal=r;else cur=r},id);
+  if(id!==toolRun)return true;
+  if(needCur){if(poolFail(cur)){seedRnd(12345);const r=solve(song,state.ui.obj,{gkCmp:true});cur={...r,ctx:[M,S,CTX]}}lastResult={...cur,obj,key};shownIdx=null}
   idealRes=ideal&&!ideal.error?{...ideal,obj:state.ui.obj,key:idealKey(),idealF:idealF()}:{error:'計算できませんでした（'+(ideal?.error||'不明')+'）'};idealShown=null;
   return true}
 // ===== 持ちもの（2026-11-01）: 育成の素材・星のシール・ピースと、今月の交換の残り回数。育成に要る素材と星のシール換算 =====
@@ -2466,6 +2474,8 @@ function runOpt(){toolRun++;CHAL_CACHE=null;if(growOut&&growOut.phase!=="done")g
   const run=toolRun,song0=curSong();
   // 理想編成は、理想の手持ちを Worker で、今の手持ちをこちらで同時に計算する（68-pool.js）
   if(state.ui.tab==='ideal'&&song0&&canPool()){parIdeal(run,song0).then(ok=>{if(run!==toolRun)return;if(ok){save();render()}else serial()});return}
+  // 最適化タブも Worker で計算する（画面が固まらない。LUCK の曲で「ページが応答しません」が出ていた。同じ種なので結果は1本と同じ）（2026-12-14）
+  if(state.ui.tab!=='ideal'&&song0&&canPool()){parOpt(run).then(ok=>{if(run!==toolRun)return;if(ok){save();render()}else serial()});return}
   serial();
   function serial(){setTimeout(()=>{
     const song=curSong(),id=state.ui.tab==='ideal';
