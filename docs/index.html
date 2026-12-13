@@ -217,11 +217,13 @@ label.f>span:first-child:has(.songband){white-space:nowrap;overflow:hidden;text-
 .hero-io{position:absolute;top:18px;right:20px;display:flex;gap:6px;z-index:1}
 @media (max-width:600px){.hero-io{position:static;margin-top:12px}}
 /* JUST の判定幅スナップ × JUSTスキル人数の比較表（2026-11-08） */
-table.grid td.gc{text-align:center;vertical-align:top;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.5;border-left:1px solid var(--line)}
+table.grid td.gc{text-align:center;vertical-align:top;white-space:normal;word-break:keep-all;padding:7px 6px;font-variant-numeric:tabular-nums;line-height:1.5;border-left:1px solid var(--line)}
 table.grid td.gc.none{color:var(--muted);vertical-align:middle}
 table.grid td.gc.best{background:var(--soft);box-shadow:inset 0 0 0 2px var(--accent)}
 table.grid td.gc.shown:not(.best){box-shadow:inset 0 0 0 2px var(--line)}
-table.grid th{white-space:nowrap}
+table.grid th{white-space:normal;word-break:keep-all}
+/* 狭い窓（サブモニターの半分など）で表が横にはみ出さないよう、長い列は折り返す。広い窓では折り返さない（2026-12-14） */
+table.team td.c-name,table.team td.c-snap,table.team td.c-band,table.team td.c-grow{white-space:normal;min-width:6em}
 table.grid thead th{text-align:center}table.grid tbody th{text-align:center;padding:0 10px}
 /* お知らせ: 画面上部の欄と、初回のモーダル（2026-11-14） */
 #notice{margin-top:10px}
