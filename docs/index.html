@@ -328,8 +328,17 @@ function defaultSettings(){return{
   chMult:8, lb:5,
 }}
 const EV_DEF={label:'',card:'',chara:'',band:'',type:'',target:'both',bonus:'',param:''};
-function myEvent(id){const L=MY_DATA.events;const E=L&&L.events.find(e=>e.id===(id||L.current));
+// いま開催中（無ければ直近に始まった）イベント。期間（"YYYY/MM/DD HH:MM〜"、日本時間）の開始を今の時刻と比べて選ぶので、
+// 自動更新を待たずに開始時刻で切り替わる（2026-12-19）。読めるものが無ければ埋め込みの current
+function evStart(e){const m=/^\s*(\d+)\/(\d+)\/(\d+) (\d+):(\d+)/.exec(e.period||'');return m?Date.UTC(+m[1],m[2]-1,+m[3],+m[4]-9,+m[5]):NaN}
+function curEventId(now=Date.now()){const L=MY_DATA.events;if(!L)return'';let id=L.current,best=-Infinity;
+  for(const e of L.events){const t=evStart(e);if(t<=now&&t>best){best=t;id=e.id}}return id}
+function myEvent(id){const L=MY_DATA.events,want=id||curEventId();const E=L&&L.events.find(e=>e.id===want);
   return E?{presetId:E.id,name:E.name+'（'+E.period+'）',type:E.type||'',band:E.band||'',chSongs:E.chSongs||[],rules:E.rules.map(r=>({...EV_DEF,id:uid(),...r}))}:{name:'',rules:[]}}
+// 埋め込みのイベント設定が新しくなったか、開催中のイベントが変わったときだけ入れ替える（それ以外では、自分で選んだ・編集したイベントを残す）。
+// eventCur は最後に自動で選んだイベント。記録が無い古い保存データは、埋め込みの current を選んだものとみなす
+function syncEvent(){const L=MY_DATA.events;if(!L)return false;const cur=curEventId(),sw=(state.eventVer||0)<L.ver||(state.eventCur??L.current)!==cur;
+  if(sw)state.event=myEvent(cur);state.eventVer=L.ver;state.eventCur=cur;return sw}
 // プリセットの課題楽曲の先頭をチャレンジ楽曲に選ぶ
 // 課題曲の最初の1曲を選ぶ。曲データにまだ無い新曲（空欄・未登録）は飛ばして次の曲にする（2026-11-08）
 function pickChSong(ev){for(const n of ev.chSongs||[]){if(!n)continue;const x=state.songs.find(s=>s.name.startsWith(n));if(x){state.ui.chSong=x.id;return}}}
@@ -358,7 +367,7 @@ function useAuthor(){state.roster=authorRoster();state.rosterSrc='author';state.
   Object.assign(state.settings,{charaRankLv:{...OWNER_RANK},bandItem:{...MY_BAND_ITEM},vip:OWNER_VIP});materialize()}
 function freshState(){
   const songs=MY_DATA.songs.map(x=>({id:uid(),...x}));
-  const st={roster:{m:{},s:{}},rosterSrc:'',dataVer:MY_DATA.ver,songVer:MY_DATA.songVer,eventVer:MY_DATA.events?.ver||0,members:[],snaps:[],songs,event:myEvent(),settings:defaultSettings(),ui:{tab:'opt',song:songs[0].id,obj:'ptTotal'}};
+  const st={roster:{m:{},s:{}},rosterSrc:'',dataVer:MY_DATA.ver,songVer:MY_DATA.songVer,eventVer:MY_DATA.events?.ver||0,eventCur:curEventId(),members:[],snaps:[],songs,event:myEvent(),settings:defaultSettings(),ui:{tab:'opt',song:songs[0].id,obj:'ptTotal'}};
   return st;
 }
 let state;
@@ -418,8 +427,7 @@ if(state.settings&&state.settings.ver<18){Object.assign(state.settings,{gkQ:150,
   state.members||=[];state.snaps||=[];state.songs||=[];state.event||={name:'',rules:[]};state.event.rules||=[];
   // 旧形式（pt/item 別欄）→ ボーナス欄1本へ
   for(const r of state.event.rules){if(r.bonus===undefined){r.bonus=r.pt||r.item||'';delete r.pt;delete r.item}r.label??=''}
-  // 埋め込みのイベント設定が新しければ入れ替える（ブラウザで手入力したイベントより新しい版を優先）
-  if(typeof MY_DATA!=='undefined'&&MY_DATA.events&&(state.eventVer||0)<MY_DATA.events.ver){state.event=myEvent();state.eventVer=MY_DATA.events.ver;state.ui=state.ui||{};var __pickCh=true}
+  const __pickCh=syncEvent();if(__pickCh)state.ui=state.ui||{};
   // 埋め込みの手持ちデータが新しくなっていれば、メンバーとスナップを置き換える
   
   if(!state.roster){const old={m:Object.fromEntries((state.members||[]).map(x=>[x.name,x])),s:Object.fromEntries((state.snaps||[]).map(x=>[x.name,x]))};
@@ -441,7 +449,7 @@ if(state.settings&&state.settings.ver<18){Object.assign(state.settings,{gkQ:150,
   // 保存済みの曲に、埋め込みデータの撃奏情報など新しい項目を補う（曲名で照合）
   if(typeof MY_DATA!=='undefined'){const have=new Set(state.songs.map(x=>x.name));for(const x of MY_DATA.songs)if(!have.has(x.name))state.songs.push({id:uid(),...x})}
   // 曲の追加が済んでから、イベントの課題楽曲をチャレンジ楽曲に選ぶ
-  if(typeof __pickCh!=='undefined'&&__pickCh)pickChSong(state.event);
+  if(__pickCh)pickChSong(state.event);
   if(typeof MY_DATA!=='undefined'){const by=Object.fromEntries(MY_DATA.songs.map(x=>[x.name,x]));for(const x of state.songs){const d=by[x.name];if(d)for(const k of ['gkTypes','gkThr','gkK','band','sb','sw'])if(x[k]==null&&d[k]!=null)x[k]=d[k]}}
   // 埋め込みの曲データが新しくなっていれば、同名曲の閾値・係数などを上書きする（idは保つ）
   if(typeof MY_DATA!=='undefined'&&(state.songVer||0)<(MY_DATA.songVer||0)){const by=Object.fromEntries(MY_DATA.songs.map(x=>[x.name,x]));for(const x of state.songs){const d=by[x.name];if(d)Object.assign(x,d)}state.songVer=MY_DATA.songVer}
@@ -1907,7 +1915,7 @@ function viewSongs(){if(PUBLIC)return viewSongList();
 }
 function viewEvent(){
   return`<div class="stack"><section class="panel stack">
-    ${typeof MY_DATA!=='undefined'&&MY_DATA.events?`<div class="row"><label class="f">登録済みのイベント<select id="evPreset">${opts(MY_DATA.events.events.map(e=>[e.id,e.name+'（'+e.period+'）']),state.event.presetId||MY_DATA.events.current)}</select></label><button class="btn small" data-act="loadEvent">このイベントを読み込む</button></div>
+    ${typeof MY_DATA!=='undefined'&&MY_DATA.events?`<div class="row"><label class="f">登録済みのイベント<select id="evPreset">${opts(MY_DATA.events.events.map(e=>[e.id,e.name+'（'+e.period+'）']),state.event.presetId||curEventId())}</select></label><button class="btn small" data-act="loadEvent">このイベントを読み込む</button></div>
     <p class="note">${esc((MY_DATA.events.events.find(e=>e.id===state.event.presetId)||{}).source||'')}${state.event.chSongs?.length?` 課題楽曲：${state.event.chSongs.map(esc).join('・')}`:''}</p>`:''}
     <div class="row"><label class="f" style="flex:1 1 280px">イベント名<input id="evName" value="${esc(state.event.name)}"></label><button class="btn small primary" data-act="addRule">＋ ボーナス条件を追加</button></div>
     <p class="note">種類は通常 <b>SSR新規 30/35/40/45/50</b>・<b>報酬SR 15/17.5/20/22.5/25</b>・<b>対象キャラ（バンド）20/23/26/29/32</b>・<b>タイプ一致 10/12/14/16/18</b>（覚醒1〜5、メンバー・スナップ共通）。条件（カード名の一部／キャラ／バンド／タイプ）を<b>すべて満たす</b>カードに適用し、該当する行はすべて加算します。<b>メンバー5人の合計がpt、スナップ5枚の合計がアイテム</b>のボーナスです。パラメータ%（総合力アップ）はボーナスと同じ値で、<b>チャレンジライブでだけ</b>効きます。</p>
@@ -2576,6 +2584,8 @@ if(typeof document!=='undefined'&&typeof IS_WORKER==='undefined'){
   document.addEventListener('keydown',e=>{if(e.key==='Escape')noticeClose()})}
 // 並列計算の Worker は、このスクリプト全体（データ込み）をそのまま動かす（68-pool.js）
 const APP_SRC=typeof IS_WORKER==='undefined'&&typeof document!=='undefined'&&document.currentScript&&typeof document.currentScript.textContent==='string'?document.currentScript.textContent:'';
-if(typeof IS_WORKER!=='undefined')workerMain();else{load();render();noticeInit()}
+if(typeof IS_WORKER!=='undefined')workerMain();else{load();render();noticeInit();
+  // 開いたままのページに戻ってきたとき、開催中のイベントが変わっていれば切り替える
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&syncEvent()){pickChSong(state.event);lastResult=idealRes=null;save();render()}})}
 </script>
 </body></html>
