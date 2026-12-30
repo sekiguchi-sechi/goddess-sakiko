@@ -1814,13 +1814,16 @@ const n5=[1,2,3,4,5];
 // 絞り込み: バンド・レア度・タイプは複数選択（空＝すべて）。旧形式（1つの文字列）は配列に直す
 function cardFilter(){const f=state.ui.cf||{own:'own'};for(const k of ['band','rarity','type'])f[k]=Array.isArray(f[k])?f[k]:(f[k]?[f[k]]:[]);f.sort??='band';state.ui.cf=f;return f}
 const RARITY_ORDER=['SSR','BD','SR','R'];
-// 並べ替え: バンド順（既定）／レア度順／タイプ順。同じ値の中は既定の順（メンバーはバンド→キャラ→新しい順、スナップはバンド→新しい順）
+// 並べ替え: バンド順（既定）／レア度順／タイプ順／リリース順（登場が新しい順）。同じ値の中は既定の順（メンバーはバンド→キャラ→新しい順、スナップはバンド→新しい順）
+// リリース順は c.start（マスタの登場時刻 _startAt）を桁ごとに数値化して比較。同時刻は id が大きい方（新しい方）を先に
+const relKey=c=>{const n=(c.start||'').match(/\d+/g);return n?n.reduce((a,x)=>a*100+ +x,0):0};
 function sortCards(list,kind){const f=cardFilter();const base=kind==='m'?(a,b)=>BAND_NAMES.indexOf(a.band)-BAND_NAMES.indexOf(b.band)||CHARAS.indexOf(a.chara)-CHARAS.indexOf(b.chara)||b.id-a.id:(a,b)=>BAND_NAMES.indexOf(a.band)-BAND_NAMES.indexOf(b.band)||b.id-a.id;
+  if(f.sort==='release')return[...list].sort((a,b)=>relKey(b)-relKey(a)||b.id-a.id);
   const key={rarity:c=>RARITY_ORDER.indexOf(c.rarity),type:c=>TYPES.indexOf(c.type)}[f.sort];
   return [...list].sort(key?(a,b)=>key(a)-key(b)||base(a,b):base)}
 function filterBar(kind){const f=cardFilter();const own=Object.values(state.roster[kind]).filter(r=>r.own).length;
   return`<div class="row"><label class="f">表示<select data-cf="own">${opts([['own','所持のみ'],['all','全カード'],['not','未所持のみ']],f.own)}</select></label>
-    <label class="f">並べ替え<select data-cf="sort">${opts([['band','バンド順'],['rarity','レア度順'],['type','タイプ順']],f.sort)}</select></label>
+    <label class="f">並べ替え<select data-cf="sort">${opts([['band','バンド順'],['rarity','レア度順'],['type','タイプ順'],['release','リリース順']],f.sort)}</select></label>
     <span class="muted">所持 ${own}枚 / 全 ${kind==='m'?CAT.members.length:CAT.snaps.length}枚</span>
     </div>
     <div class="fchips">${fGroup('band','バンド',BAND_NAMES.map(b=>[b,b]))}${fGroup('rarity','レア度',RARITY_ORDER.filter(r=>(kind==='m'?CAT.members:CAT.snaps).some(c=>c.rarity===r)).map(r=>[r,r]))}${fGroup('type','タイプ',TYPES.map(t=>[t,t]),true)}</div>
